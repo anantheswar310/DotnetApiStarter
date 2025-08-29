@@ -1,0 +1,32 @@
+version: '3.8'
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Dev
+      RepositoryType: Dapper
+      Environment_Name: Development
+    # Uncomment and configure if you need to connect to a database container
+    # depends_on:
+    #   - db
+    # environment:
+    #   ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=yourdb;Username=youruser;Password=yourpassword"
+
+# Example for adding a PostgreSQL container
+#  db:
+#    image: postgres:15
+#    environment:
+#      POSTGRES_DB: yourdb
+#      POSTGRES_USER: youruser
+#      POSTGRES_PASSWORD: yourpassword
+#    ports:
+#      - "5432:5432"
+#    volumes:
+#      - pgdata:/var/lib/postgresql/data
+#
+#volumes:
+#  pgdata:

@@ -1,0 +1,55 @@
+Dotnet API Starter
+Initial Project Setup
+Project Structure with layered architecture
+Naming Convention definition
+Devops Setup
+Creating a Repo
+Creating a VM for Build Agent
+Build Agent setup for .NET project build
+CI/CD Pipelines
+Creating a Pipeline with Build, Test, and Deploy Stages
+Creating a Pipeline to deploy to an Azure App Service
+Creating a Pipeline to deploy to a Website in IIS
+Creating Release pipelines separately
+Creating Deployment pipelines for Angular & React projects - TBD
+Creating IAC pipeline using Terraform - TBD
+
+Artifactory Repository Integration
+Setting Up Artifactory Repo
+Modifying pipelines to publish to the Repo
+Deploying build from Repo to the target Server
+
+Private Nuget Feed
+Creating an internal Nuget Feed
+Publishing a package to the internal Nuget Feed
+Consuming a package from the internal Nuget Feed in a project
+
+Database
+Entity Framework Core Setup
+Dapper + SQL Kata setup
+
+API Cross-Cutting Concerns
+Standardized Authentication/ Authorization
+Creating an Azure App Registration
+API setup for Integrating with Azure AD
+Token Validation
+Refreshing the Token - TBD
+Defining RBAC - TBD
+
+    Standardized Logging
+    	File System Logging
+    	Application Insights
+
+    Error Handling
+    	Global Error Handling
+    	Custom Exception Middleware
+    	Standardized Error Messages
+
+    Configuration Management
+    	Centralized App Settings
+    	Key Vault/ Secret Manager Integration
+    	Setting up Environment level settings
+
+    Standardized CORS Policy Setup
+    Fluent Validation Integration
+    AutoMapper Integration

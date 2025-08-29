@@ -1,0 +1,229 @@
+trigger:
+- main
+
+pool: AZF-InnserSource-AgentPool
+#  vmImage: 'windows-latest'
+
+variables:
+  solution: '**/*.sln'
+  buildPlatform: 'Any CPU'
+  buildConfiguration: 'Release'
+  azureSubscription: 'service-connection-azf-innersource'
+  appServiceName: 'app-azf-innersource-dotnet-api-starter'
+  resourceGroupName: 'rg-azf-innersource'
+  dotnetVersion: '8.x'  # Specify the .NET version you need
+  vmName: 'vm-azf-innersou'
+  vmResourceGroup: 'rg-azf-innersource'
+  vmAdminUsername: 'azfinnersource'
+  vmAdminPassword: 'AspireJan@2025'
+  websiteProjectPackageName: 'AZF.InnerSource.DotnetApiStarter.API'
+  websiteName: 'DotnetApiStarter'
+  websitePhysicalPath: 'C:\inetpub\wwwroot\$(websiteName)'
+  appPoolName: 'AZFInnerSourceAppPool'
+  PACKAGE_VERSION: '1.0.$(Build.BuildId)'
+
+stages:
+- stage: Build
+  displayName: 'Build'
+  jobs:
+  - job: Build
+    steps:
+    # - task: UseDotNet@2
+    #   inputs:
+    #     packageType: 'sdk'
+    #     version: '$(dotnetVersion)'
+    #     installationPath: $(Agent.ToolsDirectory)/dotnet
+
+    #- task: NuGetToolInstaller@1
+    - checkout: self
+    - task: NuGetCommand@2
+      inputs:
+        restoreSolution: '$(solution)'
+        feedsToUse: 'config'
+        nugetConfigPath: '$(Build.SourcesDirectory)/nuget.config'
+
+    - task: VSBuild@1
+      inputs:
+        solution: '$(solution)'
+        msbuildArgs: '/restore /p:DeployOnBuild=true /p:WebPublishMethod=Package /p:PackageAsSingleFile=true /p:SkipInvalidConfigurations=true /p:PackageLocation="$(build.artifactStagingDirectory)"'
+        platform: '$(buildPlatform)'
+        configuration: '$(buildConfiguration)'
+        
+    # - task: DotNetCoreCLI@2
+    #   inputs:
+    #     command: 'publish'
+    #     projects: '**/*.csproj'
+    #     arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory)'
+
+    
+
+    #publish as build artifact
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(build.artifactStagingDirectory)'
+        ArtifactName: 'drop'
+
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(Build.ArtifactStagingDirectory)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Pipeline.Workspace)/PackageToPublish/build-package.zip'
+        replaceExistingArchive: true
+
+    # - task: PublishPipelineArtifact@1
+    #   inputs:
+    #     targetPath: '$(Build.ArtifactStagingDirectory)'
+    #     artifact: '$(Build.DefinitionName)_$(Build.BuildId)'
+    #     publishLocation: 'pipeline'
+
+- stage: Test
+  dependsOn: Build
+  displayName: 'Test'
+  jobs:
+  - job: Test
+    steps:    
+    - script: dotnet test --configuration Release --logger trx
+      displayName: 'Run tests'
+      continueOnError: false  # Ensure the pipeline fails if tests fail
+    - task: PublishTestResults@2
+      inputs:
+        testResultsFiles: '**/TestResults/*.trx'
+        mergeTestResults: true
+        testRunTitle: 'xUnit Test Results'
+
+- stage: Publish
+  displayName: 'Publish'
+  jobs:
+  - job: Publish
+    steps:
+    # - task: ArchiveFiles@2
+    #   inputs:
+    #     rootFolderOrFile: '$(Build.ArtifactStagingDirectory)'
+    #     includeRootFolder: false
+    #     archiveType: 'zip'
+    #     archiveFile: '$(Build.ArtifactStagingDirectory)/build-package.zip'
+    #     replaceExistingArchive: true
+    # - script: echo 'Publishing Package Version $(PACKAGE_VERSION)'
+    #   displayName: 'Show Published Version'
+    - task: UniversalPackages@0
+      inputs:
+        command: 'publish'
+        #publishDirectory: '$(Build.ArtifactStagingDirectory)'
+        publishDirectory: '$(Pipeline.Workspace)/PackageToPublish'        
+        vstsFeedPublish: 'AZ-Inner-Source/AZF-InnerSource-Feed'
+        vstsFeedPackagePublish: 'azf.innersource.dotnetapi.starter'
+        versionOption: 'custom'
+        vstsPackageVersion: '$(PACKAGE_VERSION)'
+        versionPublish: '$(PACKAGE_VERSION)'
+        packagePublishDescription: 'AZF.InnerSource.DotnetApiStarter - Reusable starter package'
+        verbosity: 'Information'  # Add verbosity to see more detailed logs
+
+# - stage: Deploy
+#   displayName: 'Deploy'
+#   jobs:
+#   - job: Deploy
+#     steps:
+#     - download: current
+#       artifact: drop
+
+#     - task: AzureRmWebAppDeployment@4
+#       inputs:
+#         ConnectionType: 'AzureRM'
+#         azureSubscription: $(azureSubscription)
+#         appType: 'webApp'
+#         WebAppName: $(appServiceName)
+#         packageForLinux: '$(Pipeline.Workspace)/drop/**/*.zip'
+#         ResourceGroupName: $(resourceGroupName)
+
+
+  # commented deploy to VM      
+  # - job: DeployToVM
+  #   steps:
+  #   - download: current
+  #     artifact: drop
+  #   - task: IISWebAppManagementOnMachineGroup@0
+  #     inputs:            
+  #       IISDeploymentType: 'IISWebsite'
+  #       ActionIISWebsite: 'CreateOrUpdateWebsite'
+  #       WebsiteName: '$(websiteName)'
+  #       WebsitePhysicalPath: '$(websitePhysicalPath)'
+        
+  #       WebsitePhysicalPathAuth: 'WebsiteUserPassThrough'
+  #       CreateOrUpdateAppPoolForWebsite: true
+  #       AppPoolNameForWebsite: '$(appPoolName)'
+  #       DotNetVersionForWebsite: 'No Managed Code'
+  #       PipeLineModeForWebsite: 'Integrated'
+  #       AppPoolIdentityForWebsite: 'ApplicationPoolIdentity'
+  #       AddBinding: true
+  #       Bindings: |
+  #           {
+  #               bindings:[
+  #                   {
+  #                       "protocol":"http",
+  #                       "ipAddress":"",
+  #                       "hostname":"",
+  #                       "port":"8080",
+  #                       "sslThumbprint":"",
+  #                       "sniFlag":false
+  #                   }
+  #               ]
+  #           }
+  #   - task: IISWebAppDeploymentOnMachineGroup@0
+  #     inputs:
+  #       WebSiteName: '$(websiteName)'
+  #       Package: '$(Pipeline.Workspace)/drop/$(websiteProjectPackageName).zip'
+
+
+
+    # to be complated       
+    # - task: PowerShell@2
+    #   inputs:
+    #     # azureSubscription: $(azureSubscription)
+    #     # scriptType: 'ps'
+    #     # scriptLocation: 'inlineScript'
+    #     # inlineScript: |
+    #     targetType: 'inline'
+    #     script: |
+    #       $vmName = "$(vmName)"
+    #       $resourceGroupName = "$(vmResourceGroup)"
+    #       $adminUsername = "$(vmAdminUsername)"
+    #       $adminPassword = "$(vmAdminPassword)"
+    #       $webAppName = "DotnetApiStarter"
+    #       $packagePath = "$(Pipeline.Workspace)\drop\$webAppName.zip"          
+    #       $iisPath = "IIS:\Sites\$webAppName"
+    #       $physicalPath = "C:\inetpub\wwwroot\$webAppName"
+    #       $appPoolName = "DotnetApiStarterAppPool"
+    #       $appPoolPath = "IIS:\AppPools\$appPoolName"
+    #       Import-Module WebAdministration
+      
+    #       # Ensure the physical path exists
+    #       if (-Not (Test-Path $physicalPath)) {
+    #           New-Item -Path $physicalPath -ItemType Directory
+    #       }
+    #       # Create application pool if it doesn't exist
+    #       if (-Not (Test-Path $appPoolPath)) {
+    #           New-WebAppPool -Name $appPoolName
+    #       }
+    #       # Remove existing website if it exists
+    #       if (Test-Path $iisPath) {
+    #           Remove-WebSite -Name $webAppName
+    #       }
+          
+    #       # Create new website
+    #       New-WebSite -Name $webAppName -PhysicalPath $physicalPath -Port 8080
+          
+    #       # Extract the package to the physical path
+    #       Expand-Archive -Path $packagePath -DestinationPath $physicalPath -Force
+          
+    #       # Restart the application pool
+    #       Restart-WebAppPool -Name $appPoolName
+    #       # Install IIS if not already installed
+    #       #Invoke-AzVMRunCommand -ResourceGroupName $resourceGroupName -Name $vmName -CommandId 'RunPowerShellScript' -ScriptString 'Install-WindowsFeature -name Web-Server -IncludeManagementTools'
+
+    #       # Extract the package to the IIS site folder
+    #       #$extractPath = "C:\inetpub\wwwroot\DotnetApiStarter"
+    #       #Invoke-AzVMRunCommand -ResourceGroupName $resourceGroupName -Name $vmName -CommandId 'RunPowerShellScript' -ScriptString "Expand-Archive -Path $packagePath -DestinationPath $extractPath -Force"
+
+    #       # Set up the IIS site
+    #       #Invoke-AzVMRunCommand -ResourceGroupName $resourceGroupName -Name $vmName -CommandId 'RunPowerShellScript' -ScriptString "Import-Module WebAdministration; New-Website -Name 'DotnetApiStarter' -PhysicalPath $extractPath -Port 80 -Force"
